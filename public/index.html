@@ -1,0 +1,65 @@
+  <hr />
+  <div>
+    <h2>Fetch Facebook Post by ID</h2>
+    <label>User ID: <input id="fbFetchUserId" placeholder="Enter user ID" /></label><br />
+    <label>Post ID: <input id="fbFetchPostId" placeholder="Enter Facebook post ID" /></label><br />
+    <button id="fbFetchPostBtn">Fetch Facebook Post</button>
+    <button id="fbFetchCommentsBtn">Fetch Comments</button>
+  </div>
+  <hr />
+  <div>
+    <h2>Manually Link Facebook Page for Posting</h2>
+    <label>User ID: <input id="manualFbUserId" placeholder="Enter user ID (e.g. Bruce Wayn)" /></label><br />
+    <label>Page Access Token: <input id="manualFbPageAccessToken" size="80" placeholder="Paste Facebook page access token here" /></label><br />
+    <label>Page ID: <input id="manualFbPageId" placeholder="Paste Facebook page ID here" /></label><br />
+    <button id="manualFbCreateBtn">Create/Link for Posting</button>
+  </div>
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram Connect Test</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem; }
+    button, input { font-size: 1rem; margin: 0.5rem 0; }
+    .result { margin-top: 1rem; padding: 1rem; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <h1>Instagram Connect Test</h1>
+  <div>
+    <label>User ID: <input id="userId" value="testuser1" /></label>
+    <button id="connectBtn">Connect Instagram</button>
+    <button id="connectFbBtn">Connect Facebook</button>
+  </div>
+  <hr />
+  <div>
+    <h2>Post to Instagram</h2>
+    <label>Topic: <input id="topic" value="My first AI post!" /></label><br />
+    <label>Image URL: <input id="imageUrl" value="https://images.unsplash.com/photo-1465101046530-73398c7f28ca?w=400" size="60" /></label><br />
+    <button id="postBtn">Post to Instagram</button>
+  </div>
+  <hr />
+  <div>
+    <h2>Post to Facebook</h2>
+    <label>Topic: <input id="fbTopic" value="My first Facebook AI post!" /></label><br />
+    <label>Image URL: <input id="fbImageUrl" value="https://images.unsplash.com/photo-1465101046530-73398c7f28ca?w=400" size="60" /></label><br />
+    <button id="fbPostBtn">Post to Facebook</button>
+  </div>
+    <hr />
+    <div>
+      <h2>Get Facebook User Details</h2>
+      <label>Access Token: <input id="fbAccessToken" size="80" placeholder="Paste Facebook access token here" /></label>
+      <button id="getFbUserBtn">Get User Details</button>
+    </div>
+    <hr />
+    <div>
+      <h2>Get Facebook Page Details</h2>
+      <label>Page Access Token: <input id="fbPageAccessToken" size="80" placeholder="Paste Facebook page access token here" /></label>
+      <button id="getFbPageBtn">Get Page Details</button>
+    </div>
+  <div class="result" id="result"></div>
+  <script src="app.js"></script>
+</body>
+</html>
