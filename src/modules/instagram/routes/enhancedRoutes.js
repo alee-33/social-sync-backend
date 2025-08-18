@@ -1,16 +1,18 @@
+// Get all user media (media feed)
 import { Router } from 'express';
 import { instagramAuthController } from '../controllers/authController.js';
 import { instagramPostsController } from '../controllers/enhancedPostsController.js';
 import { instagramMessagingController } from '../controllers/enhancedMessagingController.js';
 import { instagramAuthService } from '../services/enhancedAuthService.js';
-import { validateRequest } from '../../../shared/middleware/validation.js';
+import { requireFields } from '../../../shared/middleware/validation.js';
 import { errorHandler } from '../../../shared/middleware/errorHandler.js';
 
 const router = Router();
-
+ 
 // ========================
 // AUTHENTICATION ROUTES
 // ========================
+router.get('/posts/:userId/media', requireFields(['userId'], 'params'), instagramPostsController.getUserMedia);
 
 // Traditional Facebook Login flow
 router.get('/auth/init/:userId?', instagramAuthController.initAuth);
@@ -23,9 +25,7 @@ router.get('/callback', instagramAuthController.handleCallback);
 router.get('/callback', instagramAuthController.handleCallback);
 
 // Business Login for Instagram flow
-router.post('/auth/business/init', validateRequest([
-  'body.redirect_uri'
-]), (req, res, next) => {
+router.post('/auth/business/init', requireFields(['redirect_uri'], 'body'), (req, res, next) => {
   // Generate business auth URL
   try {
     const authUrl = instagramAuthService.generateBusinessAuthUrl({
@@ -38,9 +38,7 @@ router.post('/auth/business/init', validateRequest([
   }
 });
 
-router.post('/auth/business/callback', validateRequest([
-  'body.code'
-]), async (req, res, next) => {
+router.post('/auth/business/callback', requireFields(['code'], 'body'), async (req, res, next) => {
   try {
     const result = await instagramAuthService.handleBusinessCallback(req.body.code, req.body.state);
     res.json({ success: true, data: result });
@@ -102,183 +100,86 @@ router.get('/auth/deletion/:id', (req, res) => {
 // ========================
 
 // Media container management
-router.post('/posts/:userId/container', validateRequest([
-  'params.userId'
-]), instagramPostsController.createContainer);
+router.post('/posts/:userId/container', requireFields(['userId'], 'params'), instagramPostsController.createContainer);
 
-router.post('/posts/:userId/carousel-container', validateRequest([
-  'params.userId',
-  'body.children'
-]), instagramPostsController.createCarouselContainer);
+router.post('/posts/:userId/carousel-container', requireFields(['userId'], 'params'), requireFields(['children'], 'body'), instagramPostsController.createCarouselContainer);
 
-router.get('/posts/:userId/container/:containerId/status', validateRequest([
-  'params.userId',
-  'params.containerId'
-]), instagramPostsController.checkContainerStatus);
+router.get('/posts/:userId/container/:containerId/status', requireFields(['userId', 'containerId'], 'params'), instagramPostsController.checkContainerStatus);
 
-router.post('/posts/:userId/container/:containerId/upload-video', validateRequest([
-  'params.userId',
-  'params.containerId'
-]), instagramPostsController.uploadVideo);
+router.post('/posts/:userId/container/:containerId/upload-video', requireFields(['userId', 'containerId'], 'params'), instagramPostsController.uploadVideo);
 
-router.post('/posts/:userId/container/:containerId/publish', validateRequest([
-  'params.userId',
-  'params.containerId'
-]), instagramPostsController.publishMedia);
+router.post('/posts/:userId/container/:containerId/publish', requireFields(['userId', 'containerId'], 'params'), instagramPostsController.publishMedia);
 
 // Direct publishing endpoints
-router.post('/posts/:userId/image', validateRequest([
-  'params.userId',
-  'body.image_url'
-]), instagramPostsController.publishImagePost);
+router.post('/posts/:userId/image', requireFields(['userId'], 'params'), requireFields(['image_url'], 'body'), instagramPostsController.publishImagePost);
 
-router.post('/posts/:userId/video', validateRequest([
-  'params.userId',
-  'body.video_url'
-]), instagramPostsController.publishVideoPost);
+router.post('/posts/:userId/video', requireFields(['userId'], 'params'), requireFields(['video_url'], 'body'), instagramPostsController.publishVideoPost);
 
-router.post('/posts/:userId/reels', validateRequest([
-  'params.userId',
-  'body.video_url'
-]), instagramPostsController.publishReelsPost);
+router.post('/posts/:userId/reels', requireFields(['userId'], 'params'), requireFields(['video_url'], 'body'), instagramPostsController.publishReelsPost);
 
-router.post('/posts/:userId/carousel', validateRequest([
-  'params.userId',
-  'body.media_items'
-]), instagramPostsController.publishCarouselPost);
+router.post('/posts/:userId/carousel', requireFields(['userId'], 'params'), requireFields(['media_items'], 'body'), instagramPostsController.publishCarouselPost);
 
 // Batch publishing
-router.post('/posts/:userId/batch', validateRequest([
-  'params.userId',
-  'body.posts'
-]), instagramPostsController.batchPublish);
+router.post('/posts/:userId/batch', requireFields(['userId'], 'params'), requireFields(['posts'], 'body'), instagramPostsController.batchPublish);
 
 // Publishing utilities
-router.get('/posts/:userId/rate-limit', validateRequest([
-  'params.userId'
-]), instagramPostsController.getPublishingLimit);
+router.get('/posts/:userId/rate-limit', requireFields(['userId'], 'params'), instagramPostsController.getPublishingLimit);
 
-router.get('/posts/:userId/media/:mediaId', validateRequest([
-  'params.userId',
-  'params.mediaId'
-]), instagramPostsController.getMediaDetails);
+router.get('/posts/:userId/media/:mediaId', requireFields(['userId', 'mediaId'], 'params'), instagramPostsController.getMediaDetails);
 
 // ========================
 // MESSAGING ROUTES
 // ========================
 
 // Send messages
-router.post('/messages/:userId/send/text', validateRequest([
-  'params.userId',
-  'body.recipient_id',
-  'body.message_text'
-]), instagramMessagingController.sendTextMessage);
+router.post('/messages/:userId/send/text', requireFields(['userId'], 'params'), requireFields(['recipient_id', 'message_text'], 'body'), instagramMessagingController.sendTextMessage);
 
-router.post('/messages/:userId/send/media', validateRequest([
-  'params.userId',
-  'body.recipient_id',
-  'body.media_type',
-  'body.media_url'
-]), instagramMessagingController.sendMediaMessage);
+router.post('/messages/:userId/send/media', requireFields(['userId'], 'params'), requireFields(['recipient_id', 'media_type', 'media_url'], 'body'), instagramMessagingController.sendMediaMessage);
 
-router.post('/messages/:userId/send/quick-reply', validateRequest([
-  'params.userId',
-  'body.recipient_id',
-  'body.message_text',
-  'body.quick_replies'
-]), instagramMessagingController.sendQuickReplyMessage);
+router.post('/messages/:userId/send/quick-reply', requireFields(['userId'], 'params'), requireFields(['recipient_id', 'message_text', 'quick_replies'], 'body'), instagramMessagingController.sendQuickReplyMessage);
 
-router.post('/messages/:userId/send/ice-breaker', validateRequest([
-  'params.userId',
-  'body.recipient_id',
-  'body.question',
-  'body.call_to_actions'
-]), instagramMessagingController.sendIceBreakerMessage);
+router.post('/messages/:userId/send/ice-breaker', requireFields(['userId'], 'params'), requireFields(['recipient_id', 'question', 'call_to_actions'], 'body'), instagramMessagingController.sendIceBreakerMessage);
 
 // Bulk messaging
-router.post('/messages/:userId/send/bulk', validateRequest([
-  'params.userId',
-  'body.messages'
-]), instagramMessagingController.bulkSendMessages);
+router.post('/messages/:userId/send/bulk', requireFields(['userId'], 'params'), requireFields(['messages'], 'body'), instagramMessagingController.bulkSendMessages);
 
 // Conversations management
-router.get('/messages/:userId/conversations', validateRequest([
-  'params.userId'
-]), instagramMessagingController.getConversations);
+router.get('/messages/:userId/conversations', requireFields(['userId'], 'params'), instagramMessagingController.getConversations);
 
-router.get('/messages/:userId/conversations/:conversationId/messages', validateRequest([
-  'params.userId',
-  'params.conversationId'
-]), instagramMessagingController.getConversationMessages);
+router.get('/messages/:userId/conversations/:conversationId/messages', requireFields(['userId', 'conversationId'], 'params'), instagramMessagingController.getConversationMessages);
 
-router.post('/messages/:userId/conversations/:conversationId/read', validateRequest([
-  'params.userId',
-  'params.conversationId'
-]), instagramMessagingController.markConversationAsRead);
+router.post('/messages/:userId/conversations/:conversationId/read', requireFields(['userId', 'conversationId'], 'params'), instagramMessagingController.markConversationAsRead);
 
 // User profiles
-router.get('/messages/:userId/users/:igUserId/profile', validateRequest([
-  'params.userId',
-  'params.igUserId'
-]), instagramMessagingController.getUserProfile);
+router.get('/messages/:userId/users/:igUserId/profile', requireFields(['userId', 'igUserId'], 'params'), instagramMessagingController.getUserProfile);
 
 // Automation and ice breakers
-router.post('/messages/:userId/ice-breakers/setup', validateRequest([
-  'params.userId',
-  'body.questions'
-]), instagramMessagingController.setupIceBreakers);
+router.post('/messages/:userId/ice-breakers/setup', requireFields(['userId'], 'params'), requireFields(['questions'], 'body'), instagramMessagingController.setupIceBreakers);
 
-router.post('/messages/:userId/automation/flows', validateRequest([
-  'params.userId'
-]), instagramMessagingController.createAutomatedFlow);
+router.post('/messages/:userId/automation/flows', requireFields(['userId'], 'params'), instagramMessagingController.createAutomatedFlow);
 
 // Messaging utilities
-router.get('/messages/:userId/insights', validateRequest([
-  'params.userId'
-]), instagramMessagingController.getMessagingInsights);
+router.get('/messages/:userId/insights', requireFields(['userId'], 'params'), instagramMessagingController.getMessagingInsights);
 
-router.get('/messages/:userId/stats', validateRequest([
-  'params.userId'
-]), instagramMessagingController.getConversationStats);
+router.get('/messages/:userId/stats', requireFields(['userId'], 'params'), instagramMessagingController.getConversationStats);
 
 // Individual message CRUD operations
-router.get('/messages/:userId/message/:messageId', validateRequest([
-  'params.userId',
-  'params.messageId'
-]), instagramMessagingController.getMessage);
+router.get('/messages/:userId/message/:messageId', requireFields(['userId', 'messageId'], 'params'), instagramMessagingController.getMessage);
 
-router.put('/messages/:userId/message/:messageId/status', validateRequest([
-  'params.userId',
-  'params.messageId'
-]), instagramMessagingController.updateMessageStatus);
+router.put('/messages/:userId/message/:messageId/status', requireFields(['userId', 'messageId'], 'params'), instagramMessagingController.updateMessageStatus);
 
-router.delete('/messages/:userId/message/:messageId', validateRequest([
-  'params.userId',
-  'params.messageId'
-]), instagramMessagingController.deleteMessage);
+router.delete('/messages/:userId/message/:messageId', requireFields(['userId', 'messageId'], 'params'), instagramMessagingController.deleteMessage);
 
 // Advanced conversation operations
-router.post('/messages/:userId/conversations/:conversationId/archive', validateRequest([
-  'params.userId',
-  'params.conversationId'
-]), instagramMessagingController.archiveConversation);
+router.post('/messages/:userId/conversations/:conversationId/archive', requireFields(['userId', 'conversationId'], 'params'), instagramMessagingController.archiveConversation);
 
-router.get('/messages/:userId/conversations/:conversationId/analytics', validateRequest([
-  'params.userId',
-  'params.conversationId'
-]), instagramMessagingController.getConversationAnalytics);
+router.get('/messages/:userId/conversations/:conversationId/analytics', requireFields(['userId', 'conversationId'], 'params'), instagramMessagingController.getConversationAnalytics);
 
 // Bulk operations
-router.post('/messages/:userId/conversations/bulk-read', validateRequest([
-  'params.userId',
-  'body.conversation_ids'
-]), instagramMessagingController.bulkMarkConversationsRead);
+router.post('/messages/:userId/conversations/bulk-read', requireFields(['userId'], 'params'), requireFields(['conversation_ids'], 'body'), instagramMessagingController.bulkMarkConversationsRead);
 
 // Search functionality
-router.get('/messages/:userId/search', validateRequest([
-  'params.userId',
-  'query.query'
-]), instagramMessagingController.searchMessages);
+router.get('/messages/:userId/search', requireFields(['userId'], 'params'), requireFields(['query'], 'query'), instagramMessagingController.searchMessages);
 
 // Webhook handling
 router.post('/webhook/messages', instagramMessagingController.handleWebhook);

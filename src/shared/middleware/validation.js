@@ -1,17 +1,14 @@
 import { validationErrorResponse } from '../utils/response.js';
 
-export const validateRequest = (schema) => {
+
+// Flexible required fields checker for body, params, or query
+export const requireFields = (fields, location = 'body') => {
   return (req, res, next) => {
-    const { error } = schema.validate(req.body);
-    
-    if (error) {
-      const errors = error.details.map(detail => ({
-        field: detail.path.join('.'),
-        message: detail.message
-      }));
-      return validationErrorResponse(res, errors);
+    const data = req[location] || {};
+    const missing = fields.filter(f => !(f in data) || data[f] === undefined || data[f] === null || data[f] === '');
+    if (missing.length > 0) {
+      return validationErrorResponse(res, missing.map(field => ({ field, message: `${field} is required` })));
     }
-    
     next();
   };
 };
@@ -40,4 +37,4 @@ export const validatePostData = (req, res, next) => {
   next();
 };
 
-export default { validateRequest, validateUserId, validatePostData };
+export default { requireFields, validateUserId, validatePostData };

@@ -2,6 +2,7 @@ import { instagramPostsService } from '../services/enhancedPostsService.js';
 import { instagramAuthService } from '../services/enhancedAuthService.js';
 import { successResponse, errorResponse } from '../../../shared/utils/response.js';
 
+
 export class InstagramPostsController {
   // Create media container
   async createContainer(req, res) {
@@ -14,6 +15,19 @@ export class InstagramPostsController {
       return successResponse(res, container, 'Media container created successfully');
     } catch (error) {
       console.error('Create container error:', error);
+      return errorResponse(res, error.message, 500, error);
+    }
+  } 
+
+    // Get all user media (media feed)
+  async getUserMedia(req, res) {
+    try {
+      const { userId } = req.params;
+      const media = await instagramPostsService.getUserMedia(userId);
+      // Return only the array, not the full object
+      return successResponse(res, media.data, 'User media retrieved');
+    } catch (error) {
+      console.error('Get user media error:', error);
       return errorResponse(res, error.message, 500, error);
     }
   }

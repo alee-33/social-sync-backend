@@ -58,7 +58,7 @@ app.get('/terms-conditions', (req, res) => {
 app.get('/deletion/:id', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/deletion.html'));
 });
- 
+  
 // API routes
 app.use('/api/v1/facebook', facebookRoutes);
 app.use('/api/v1/instagram', instagramRoutes);
@@ -69,7 +69,7 @@ app.get('/api/v1/instagram/callback', (req, res) => {
   const queryString = new URLSearchParams(req.query).toString();
   res.redirect(`/api/v1/instagram/auth/callback?${queryString}`);
 });
-
+ 
 // Handle Facebook OAuth callback at root level (fallback)
 app.get('/api/v1/instagram/callback', (req, res) => {
   // Redirect to the correct auth callback with all query parameters

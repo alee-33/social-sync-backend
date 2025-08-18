@@ -146,7 +146,7 @@ export class InstagramAuthService {
         throw new Error('User not authenticated with Instagram');
       }
 
-      const url = `https://graph.instagram.com/v19.0/${user.instagramBusinessId}`;
+  const url = `https://graph.instagram.com/${this.apiVersion}/${user.instagramBusinessId}`;
       const params = {
         fields: 'id,username,account_type,media_count',
         access_token: user.longLivedToken

@@ -31,6 +31,7 @@ export class InstagramAuthController {
       
       // Get user's pages
       const pages = await instagramAuthService.getUserPages(longLivedToken);
+      console.log('DEBUG: Pages fetched from /me/accounts:', JSON.stringify(pages, null, 2));
       if (!pages.length) {
         throw new Error('No Facebook Pages found. Make sure your Instagram is linked to a Facebook Page.');
       }
@@ -39,14 +40,16 @@ export class InstagramAuthController {
       let instagramBusinessId = null;
       let pageId = null;
       let pageAccessToken = null;
-      
+
       for (const page of pages) {
-        const igId = await instagramAuthService.getInstagramBusinessId(page.id, page.access_token);
-        if (igId) {
-          instagramBusinessId = igId;
+        if (page.instagram_business_account && page.instagram_business_account.id) {
+          instagramBusinessId = page.instagram_business_account.id;
           pageId = page.id;
           pageAccessToken = page.access_token;
+          console.log(`DEBUG: Found Instagram business account for page ${page.id}:`, instagramBusinessId);
           break;
+        } else {
+          console.log(`DEBUG: No Instagram business account for page ${page.id}`);
         }
       }
 

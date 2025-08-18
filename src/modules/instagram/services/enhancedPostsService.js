@@ -11,6 +11,31 @@ class InstagramPostsService {
     this.apiVersion = 'v23.0';
   }
 
+
+  /**
+   * Get all media objects for an Instagram Business Account (Meta official docs)
+   */
+  async getUserMedia(userId) {
+    try {
+      const user = await instagramAuthService.getUserAuth(userId);
+      const accessToken = user.pageAccessToken || user.instagramUserAccessToken;
+      const igUserId = user.instagramBusinessId;
+      if (!igUserId) {
+        throw new Error('No Instagram Business Account ID found for this user');
+      }
+      const url = `https://graph.facebook.com/v23.0/${igUserId}/media`;
+      const response = await axios.get(url, {
+        params: {
+          access_token: accessToken
+        }
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Get user media error:', error.response?.data || error.message);
+      throw new Error('Failed to fetch user media');
+    }
+  }
+
   /**
    * Create a media container for single image/video
    */
@@ -333,7 +358,7 @@ class InstagramPostsService {
       // Create container
       const container = await this.createMediaContainer(userId, {
         ...videoData,
-        media_type: 'VIDEO',
+        media_type: 'REELS', // Use REELS as required by Meta API
         upload_type
       });
 
@@ -364,6 +389,7 @@ class InstagramPostsService {
       }
 
       if (status.status_code !== 'FINISHED') {
+        console.error('Instagram container status error:', JSON.stringify(status, null, 2));
         throw new Error(`Container not ready for publishing. Status: ${status.status_code}`);
       }
 

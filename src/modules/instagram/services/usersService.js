@@ -1,35 +1,42 @@
-import axios from 'axios';
-import { connectDB } from '../../../config/database.js';
-import { InstagramUser } from '../models/InstagramUser.js';
+import axios from "axios";
+import { connectDB } from "../../../config/database.js";
+import { InstagramUser } from "../models/InstagramUser.js";
+import { platforms } from "../../../config/platforms.js";
 
 export class InstagramUsersService {
   constructor() {
-    this.baseUrl = 'https://graph.instagram.com';
-    this.apiVersion = 'v19.0';
+    this.baseUrl = "https://graph.instagram.com";
+    this.apiVersion = platforms.instagram.apiVersion;
     this.graphApiUrl = `${this.baseUrl}/${this.apiVersion}`;
   }
 
   // Get Instagram Business Account details
-  async getInstagramAccountDetails(userId, fields = 'id,username,account_type,media_count') {
+  async getInstagramAccountDetails(
+    userId,
+    fields = "id,username,account_type,media_count"
+  ) {
     try {
       await connectDB();
-      
+
       const user = await InstagramUser.findActiveUser(userId);
       if (!user) {
-        throw new Error('User not authenticated with Instagram');
+        throw new Error("User not authenticated with Instagram");
       }
 
       const url = `${this.graphApiUrl}/${user.instagramBusinessId}`;
       const params = {
         fields,
-        access_token: user.longLivedToken
+        access_token: user.longLivedToken,
       };
 
       const { data } = await axios.get(url, { params });
       return data;
     } catch (error) {
-      console.error('Get Instagram account details error:', error.response?.data || error.message);
-      throw new Error('Failed to fetch Instagram account details');
+      console.error(
+        "Get Instagram account details error:",
+        error.response?.data || error.message
+      );
+      throw new Error("Failed to fetch Instagram account details");
     }
   }
 
@@ -37,10 +44,10 @@ export class InstagramUsersService {
   async getStoredUser(userId) {
     try {
       await connectDB();
-      
+
       const user = await InstagramUser.findActiveUser(userId);
       if (!user) {
-        throw new Error('User not found');
+        throw new Error("User not found");
       }
 
       return {
@@ -51,10 +58,10 @@ export class InstagramUsersService {
         mediaCount: user.mediaIds.length,
         isActive: user.isActive,
         createdAt: user.createdAt,
-        updatedAt: user.updatedAt
+        updatedAt: user.updatedAt,
       };
     } catch (error) {
-      console.error('Get stored user error:', error);
+      console.error("Get stored user error:", error);
       throw error;
     }
   }
@@ -63,11 +70,11 @@ export class InstagramUsersService {
   async updateUser(userId, updateData) {
     try {
       await connectDB();
-      
-      const allowedUpdates = ['username', 'isActive'];
+
+      const allowedUpdates = ["username", "isActive"];
       const filteredData = {};
-      
-      Object.keys(updateData).forEach(key => {
+
+      Object.keys(updateData).forEach((key) => {
         if (allowedUpdates.includes(key)) {
           filteredData[key] = updateData[key];
         }
@@ -80,13 +87,13 @@ export class InstagramUsersService {
       );
 
       if (!user) {
-        throw new Error('User not found');
+        throw new Error("User not found");
       }
 
       return user;
     } catch (error) {
-      console.error('Update user error:', error);
-      throw new Error('Failed to update user');
+      console.error("Update user error:", error);
+      throw new Error("Failed to update user");
     }
   }
 
@@ -94,7 +101,7 @@ export class InstagramUsersService {
   async deactivateUser(userId) {
     try {
       await connectDB();
-      
+
       const user = await InstagramUser.findOneAndUpdate(
         { userId },
         { isActive: false, updatedAt: new Date() },
@@ -102,13 +109,13 @@ export class InstagramUsersService {
       );
 
       if (!user) {
-        throw new Error('User not found');
+        throw new Error("User not found");
       }
 
-      return { success: true, message: 'User deactivated successfully' };
+      return { success: true, message: "User deactivated successfully" };
     } catch (error) {
-      console.error('Deactivate user error:', error);
-      throw new Error('Failed to deactivate user');
+      console.error("Deactivate user error:", error);
+      throw new Error("Failed to deactivate user");
     }
   }
 
@@ -116,10 +123,10 @@ export class InstagramUsersService {
   async getUserStats(userId) {
     try {
       await connectDB();
-      
+
       const user = await InstagramUser.findActiveUser(userId);
       if (!user) {
-        throw new Error('User not found');
+        throw new Error("User not found");
       }
 
       // Get basic account info
@@ -130,15 +137,15 @@ export class InstagramUsersService {
       try {
         const url = `${this.graphApiUrl}/${user.instagramBusinessId}/insights`;
         const params = {
-          metric: 'impressions,reach,profile_views',
-          period: 'day',
-          access_token: user.longLivedToken
+          metric: "impressions,reach,profile_views",
+          period: "day",
+          access_token: user.longLivedToken,
         };
 
         const { data } = await axios.get(url, { params });
         insights = data.data;
       } catch (error) {
-        console.log('Insights not available:', error.message);
+        console.log("Insights not available:", error.message);
       }
 
       return {
@@ -147,42 +154,51 @@ export class InstagramUsersService {
         username: accountInfo.username,
         accountType: accountInfo.account_type,
         totalMedia: accountInfo.media_count,
-        accountAge: Math.floor((new Date() - user.createdAt) / (1000 * 60 * 60 * 24)), // days
+        accountAge: Math.floor(
+          (new Date() - user.createdAt) / (1000 * 60 * 60 * 24)
+        ), // days
         lastActive: user.updatedAt,
-        insights
+        insights,
       };
     } catch (error) {
-      console.error('Get user stats error:', error);
-      throw new Error('Failed to fetch user statistics');
+      console.error("Get user stats error:", error);
+      throw new Error("Failed to fetch user statistics");
     }
   }
 
   // Get user's media insights
-  async getMediaInsights(userId, mediaId, metrics = ['impressions', 'reach', 'engagement']) {
+  async getMediaInsights(
+    userId,
+    mediaId,
+    metrics = ["impressions", "reach", "engagement"]
+  ) {
     try {
       await connectDB();
-      
+
       const user = await InstagramUser.findActiveUser(userId);
       if (!user) {
-        throw new Error('User not authenticated with Instagram');
+        throw new Error("User not authenticated with Instagram");
       }
 
       // Check if media belongs to user
       if (!user.mediaIds.includes(mediaId)) {
-        throw new Error('Media not found for this user');
+        throw new Error("Media not found for this user");
       }
 
       const url = `${this.graphApiUrl}/${mediaId}/insights`;
       const params = {
-        metric: metrics.join(','),
-        access_token: user.longLivedToken
+        metric: metrics.join(","),
+        access_token: user.longLivedToken,
       };
 
       const { data } = await axios.get(url, { params });
       return data.data;
     } catch (error) {
-      console.error('Get media insights error:', error.response?.data || error.message);
-      throw new Error('Failed to fetch media insights');
+      console.error(
+        "Get media insights error:",
+        error.response?.data || error.message
+      );
+      throw new Error("Failed to fetch media insights");
     }
   }
 
@@ -190,16 +206,16 @@ export class InstagramUsersService {
   async deleteUser(userId) {
     try {
       await connectDB();
-      
+
       const user = await InstagramUser.findOneAndDelete({ userId });
       if (!user) {
-        throw new Error('User not found');
+        throw new Error("User not found");
       }
 
-      return { success: true, message: 'User account deleted successfully' };
+      return { success: true, message: "User account deleted successfully" };
     } catch (error) {
-      console.error('Delete user error:', error);
-      throw new Error('Failed to delete user account');
+      console.error("Delete user error:", error);
+      throw new Error("Failed to delete user account");
     }
   }
 
@@ -207,29 +223,32 @@ export class InstagramUsersService {
   async getFollowers(userId, limit = 100) {
     try {
       await connectDB();
-      
+
       const user = await InstagramUser.findActiveUser(userId);
       if (!user) {
-        throw new Error('User not authenticated with Instagram');
+        throw new Error("User not authenticated with Instagram");
       }
 
       const url = `${this.graphApiUrl}/${user.instagramBusinessId}`;
       const params = {
-        fields: 'followers_count',
-        access_token: user.longLivedToken
+        fields: "followers_count",
+        access_token: user.longLivedToken,
       };
 
       const { data } = await axios.get(url, { params });
-      
+
       // Note: Instagram API doesn't provide follower list for privacy reasons
       // This only returns the count
       return {
         followers_count: data.followers_count,
-        note: 'Individual follower data is not available via Instagram API for privacy reasons'
+        note: "Individual follower data is not available via Instagram API for privacy reasons",
       };
     } catch (error) {
-      console.error('Get followers error:', error.response?.data || error.message);
-      throw new Error('Failed to fetch followers information');
+      console.error(
+        "Get followers error:",
+        error.response?.data || error.message
+      );
+      throw new Error("Failed to fetch followers information");
     }
   }
 
@@ -243,13 +262,13 @@ export class InstagramUsersService {
         userProfile: userData,
         statistics: stats,
         exportedAt: new Date().toISOString(),
-        format: 'JSON'
+        format: "JSON",
       };
 
       return exportData;
     } catch (error) {
-      console.error('Export user data error:', error);
-      throw new Error('Failed to export user data');
+      console.error("Export user data error:", error);
+      throw new Error("Failed to export user data");
     }
   }
 }

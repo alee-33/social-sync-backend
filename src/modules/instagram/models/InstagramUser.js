@@ -3,8 +3,7 @@ import mongoose from 'mongoose';
 const InstagramUserSchema = new mongoose.Schema({
   userId: { 
     type: String, 
-    required: true, 
-    unique: true 
+    required: true
   },
   // Authentication type: 'facebook_login' or 'business_login'
   authType: {
@@ -22,8 +21,7 @@ const InstagramUserSchema = new mongoose.Schema({
     sparse: true
   },
   instagramBusinessId: {
-    type: String,
-    sparse: true
+    type: String
   },
   pageId: {
     type: String,
@@ -136,9 +134,8 @@ const InstagramUserSchema = new mongoose.Schema({
 });
 
 // Indexes for better performance
-InstagramUserSchema.index({ userId: 1 });
+InstagramUserSchema.index({ userId: 1 }, { unique: true });
 InstagramUserSchema.index({ instagramBusinessId: 1 });
-// Note: instagramUserId index removed to avoid duplicate index warning
 InstagramUserSchema.index({ authType: 1 });
 InstagramUserSchema.index({ createdAt: -1 });
 InstagramUserSchema.index({ 'publishingStats.lastPublishDate': -1 });

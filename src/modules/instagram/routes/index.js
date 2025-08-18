@@ -14,9 +14,9 @@ router.use('/', enhancedRoutes);
 router.use('/comments', enhancedComments);
 
 // Mount legacy routes for backward compatibility
-router.use('/legacy/auth', authRoutes);
-router.use('/legacy/posts', postsRoutes);
-router.use('/legacy/users', usersRoutes);
+router.use('/auth', authRoutes);
+router.use('/posts', postsRoutes);
+router.use('/users', usersRoutes);
 
 // Health check for Instagram module
 router.get('/health', (req, res) => {

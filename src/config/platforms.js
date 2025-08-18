@@ -16,17 +16,30 @@ export const platforms = {
       'email',
       'business_management',
       'pages_manage_metadata',
-      'read_insights'
+      'read_insights' 
     ]
-  },
-  instagram: {
-    apiVersion: 'v19.0',
+  }, 
+  instagram: { 
+    apiVersion: process.env.INSTAGRAM_API_VERSION || 'v23.0',
     baseUrl: 'https://graph.facebook.com',
     scopes: [
-      'instagram_business_basic',
-      'instagram_business_content_publish',
-      'instagram_business_manage_messages',
-      'instagram_business_manage_comments'
+      'instagram_basic',
+      'instagram_content_publish',
+      'instagram_manage_comments',
+      'instagram_manage_insights',
+      'instagram_manage_messages',
+      'pages_show_list',
+      // 'pages_read_engagement'
+      //  'pages_read_engagement',
+      // 'pages_manage_posts',
+      // 'pages_show_list',
+      // 'pages_manage_engagement',
+      // 'pages_read_user_content',
+      // 'public_profile',
+      // 'email',
+      // 'business_management',
+      // 'pages_manage_metadata',
+      // 'read_insights'
     ]
   }
 };

@@ -3,8 +3,7 @@ import mongoose from 'mongoose';
 const FacebookUserSchema = new mongoose.Schema({
   userId: { 
     type: String, 
-    required: true, 
-    unique: true 
+    required: true
   },
   longLivedToken: {
     type: String,
@@ -44,7 +43,7 @@ const FacebookUserSchema = new mongoose.Schema({
 });
 
 // Indexes for better performance
-FacebookUserSchema.index({ userId: 1 });
+FacebookUserSchema.index({ userId: 1 }, { unique: true });
 FacebookUserSchema.index({ pageId: 1 });
 FacebookUserSchema.index({ createdAt: -1 });
 

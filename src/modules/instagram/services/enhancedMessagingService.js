@@ -327,11 +327,12 @@ class InstagramMessagingService {
       const accessToken = user.pageAccessToken || user.instagramUserAccessToken;
 
       const hostUrl = user.authType === 'business_login' ? this.baseUrl : this.facebookBaseUrl;
+
       const response = await axios.get(
         `${hostUrl}/${this.apiVersion}/${igUserId}`,
         {
           params: {
-            fields: 'id,username,name,profile_pic',
+            fields: 'id,username,name,profile_picture_url',
             access_token: accessToken
           }
         }

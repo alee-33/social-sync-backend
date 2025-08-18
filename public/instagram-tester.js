@@ -56,14 +56,15 @@ async function checkServerHealth() {
 async function checkConfiguration() {
     try {
         const configResult = await apiCall('/api/v1/instagram/docs');
-        
         if (configResult.success) {
             console.log('📋 Instagram API Documentation:', configResult.data);
-            
             // Check if we can get an auth URL (this will help debug the "dialog" error)
-            const userId = document.getElementById('user-id').value || 'test_user_123';
+            const userId = document.getElementById('user-id').value.trim();
+            if (!userId) {
+                showStatus('❌ Please enter a valid User ID.', 'error');
+                return;
+            }
             const authUrlTest = `${baseURL}/api/v1/instagram/auth/init/${userId}`;
-            
             // Don't actually open it, just log it for debugging
             console.log('🔗 Auth URL that will be used:', authUrlTest);
             console.log('💡 If you see "dialog" errors, check Facebook App configuration');
@@ -111,7 +112,11 @@ function startAuthentication() {
 
 // Check authentication status
 async function checkAuthStatus() {
-    const userId = document.getElementById('user-id').value || 'test_user_123';
+    const userId = document.getElementById('user-id').value.trim();
+    if (!userId) {
+        showStatus('❌ Please enter a valid User ID.', 'error');
+        return;
+    }
     const result = await apiCall(`/api/v1/instagram/auth/status/${userId}`);
     displayResult('auth-result', result);
     
@@ -124,17 +129,17 @@ async function checkAuthStatus() {
 
 // Test Posts CRUD
 async function testPostsCRUD() {
-    const userId = document.getElementById('user-id').value || 'test_user_123';
-    
+    const userId = document.getElementById('user-id').value.trim();
+    if (!userId) {
+        showStatus('❌ Please enter a valid User ID.', 'error');
+        return;
+    }
     showStatus('📱 Testing Posts CRUD operations...', 'info');
-    
     // Test getting user media (READ) - using legacy route
     const mediaResult = await apiCall(`/api/v1/instagram/legacy/posts/${userId}?limit=5`);
     displayResult('posts-result', mediaResult);
-    
     if (mediaResult.success) {
         showStatus('✅ Posts READ operation successful!', 'success');
-        
         // If media exists, populate media ID field
         if (mediaResult.data && mediaResult.data.data && mediaResult.data.data.length > 0) {
             document.getElementById('media-id').value = mediaResult.data.data[0].id;
@@ -146,20 +151,20 @@ async function testPostsCRUD() {
 
 // Test Comments CRUD
 async function testCommentsCRUD() {
-    const userId = document.getElementById('user-id').value || 'test_user_123';
+    const userId = document.getElementById('user-id').value.trim();
     const mediaId = document.getElementById('media-id').value;
-    
+    if (!userId) {
+        showStatus('❌ Please enter a valid User ID.', 'error');
+        return;
+    }
     if (!mediaId) {
         showStatus('❌ Please provide a Media ID. Run Posts test first to get media IDs.', 'error');
         return;
     }
-    
     showStatus('💬 Testing Comments CRUD operations...', 'info');
-    
     // Test getting comments (READ)
     const commentsResult = await apiCall(`/api/v1/instagram/comments/${userId}/media/${mediaId}/comments`);
     displayResult('comments-result', commentsResult);
-    
     if (commentsResult.success) {
         showStatus('✅ Comments READ operation successful!', 'success');
     } else {
@@ -169,14 +174,15 @@ async function testCommentsCRUD() {
 
 // Test Messages CRUD
 async function testMessagesCRUD() {
-    const userId = document.getElementById('user-id').value || 'test_user_123';
-    
+    const userId = document.getElementById('user-id').value.trim();
+    if (!userId) {
+        showStatus('❌ Please enter a valid User ID.', 'error');
+        return;
+    }
     showStatus('📨 Testing Messages CRUD operations...', 'info');
-    
     // Test getting conversations (READ)
     const conversationsResult = await apiCall(`/api/v1/instagram/messages/${userId}/conversations`);
     displayResult('messages-result', conversationsResult);
-    
     if (conversationsResult.success) {
         showStatus('✅ Messages READ operation successful!', 'success');
     } else {
@@ -186,26 +192,29 @@ async function testMessagesCRUD() {
 
 // Test Analytics
 async function testAnalytics() {
-    const userId = document.getElementById('user-id').value || 'test_user_123';
+    const userId = document.getElementById('user-id').value.trim();
     const mediaId = document.getElementById('media-id').value;
-    
+    if (!userId) {
+        showStatus('❌ Please enter a valid User ID.', 'error');
+        return;
+    }
     if (!mediaId) {
         showStatus('❌ Please provide a Media ID for analytics testing.', 'error');
         return;
     }
-    
     showStatus('📊 Testing Analytics operations...', 'info');
-    
     const analyticsResult = await apiCall(`/api/v1/instagram/comments/${userId}/media/${mediaId}/analytics`);
     displayResult('advanced-result', analyticsResult);
 }
 
 // Test Bulk Operations
 async function testBulkOperations() {
-    const userId = document.getElementById('user-id').value || 'test_user_123';
-    
+    const userId = document.getElementById('user-id').value.trim();
+    if (!userId) {
+        showStatus('❌ Please enter a valid User ID.', 'error');
+        return;
+    }
     showStatus('🔧 Testing Bulk operations...', 'info');
-    
     // Example bulk moderation
     const bulkData = {
         operations: [
@@ -215,7 +224,6 @@ async function testBulkOperations() {
             }
         ]
     };
-    
     const bulkResult = await apiCall(`/api/v1/instagram/comments/${userId}/bulk-moderate`, 'POST', bulkData);
     displayResult('advanced-result', bulkResult);
 }
