@@ -5,20 +5,33 @@
   "main": "src/server.js",
   "type": "module",
   "scripts": {
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "test-openai": "node test-openai.js",
+    "quick-test-openai": "node quick-test-openai.js",
+    "test-auth": "node test-auth-and-agents.js"
   },
   "dependencies": {
+    "@langchain/core": "^0.3.0",
+    "@langchain/langgraph": "^0.2.0",
+    "@langchain/openai": "^0.3.0",
     "axios": "^1.6.0",
+    "cloudinary": "^2.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.0.3",
     "express": "^4.21.2",
+    "express-rate-limit": "^7.1.5",
+    "express-session": "^1.18.2",
     "helmet": "^7.0.0",
+    "ioredis": "^5.3.2",
     "joi": "^18.0.0",
+    "jsonwebtoken": "^9.0.2",
     "langchain": "^0.3.30",
     "mongoose": "^8.17.1",
     "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
     "nodemon": "^3.1.10",
-    "openai": "^4.0.0"
+    "openai": "^4.0.0",
+    "rate-limit-redis": "^4.0.0"
   },
   "devDependencies": {
     "@langchain/community": "^0.3.0",

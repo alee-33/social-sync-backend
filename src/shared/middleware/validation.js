@@ -1,4 +1,5 @@
 import { validationErrorResponse } from '../utils/response.js';
+import Joi from 'joi';
 
 
 // Flexible required fields checker for body, params, or query
@@ -37,4 +38,22 @@ export const validatePostData = (req, res, next) => {
   next();
 };
 
-export default { requireFields, validateUserId, validatePostData };
+// Generic validation middleware using Joi schemas
+export const validateRequest = (schema, location = 'body') => {
+  return (req, res, next) => {
+    const data = req[location] || {};
+    const { error } = schema.validate(data, { abortEarly: false });
+    
+    if (error) {
+      const validationErrors = error.details.map(detail => ({
+        field: detail.path.join('.'),
+        message: detail.message
+      }));
+      return validationErrorResponse(res, validationErrors);
+    }
+    
+    next();
+  };
+};
+
+export default { requireFields, validateUserId, validatePostData, validateRequest };

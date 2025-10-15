@@ -1,7 +1,8 @@
 import axios from "axios";
 import { platforms, oauth } from "../../../config/platforms.js";
 import { connectDB } from "../../../config/database.js";
-import { FacebookUser } from "../models/FacebookUser.js";
+import { User, FacebookAccount } from "../../../shared/models/index.js";
+import { encryptionService } from "../../../shared/services/encryptionService.js";
 
 export class FacebookAuthService {
   constructor() {
@@ -89,42 +90,125 @@ export class FacebookAuthService {
     pageAccessToken,
     pageId,
     pageName,
+    userName
   }) {
     try {
       await connectDB();
 
-      const userData = {
-        userId,
-        longLivedToken,
-        pageAccessToken,
-        pageId,
-        pageName,
-        updatedAt: new Date(),
-      };
+      // Create or update main user
+      let mainUser = await User.findOne({ userId });
+      if (!mainUser) {
+        mainUser = new User({
+          userId,
+          email: `${userId}@facebook.com`, // Temporary email
+          profile: {
+            firstName: userName?.split(' ')[0] || 'Facebook',
+            lastName: userName?.split(' ').slice(1).join(' ') || 'User'
+          },
+          roles: ['solo_brand_owner'],
+          status: 'active',
+          authMethod: 'oauth_facebook',
+          preferences: {
+            language: 'en',
+            timezone: 'UTC',
+            notifications: {
+              email: true,
+              push: true
+            }
+          },
+          security: {
+            apiKey: this.generateApiKey()
+          }
+        });
+        await mainUser.save();
+      }
 
-      const user = await FacebookUser.findOneAndUpdate({ userId }, userData, {
-        upsert: true,
-        new: true,
-      });
+      // Encrypt tokens
+      const encryptedTokens = encryptionService.encrypt(longLivedToken);
+      const encryptedPageToken = encryptionService.encrypt(pageAccessToken);
 
-      return user;
+      // Create or update Facebook account
+      const facebookAccount = await FacebookAccount.findOneAndUpdate(
+        { userId, pageId },
+        {
+          userId,
+          pageId,
+          pageInfo: {
+            name: pageName || 'Facebook Page',
+            category: 'Business'
+          },
+          permissions: [
+            {
+              permission: 'pages_manage_posts',
+              status: 'granted',
+              grantedAt: new Date(),
+              expiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) // 60 days
+            },
+            {
+              permission: 'pages_read_engagement',
+              status: 'granted',
+              grantedAt: new Date(),
+              expiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) // 60 days
+            }
+          ],
+          tokens: {
+            longLivedToken: {
+              encrypted: encryptedTokens.encryptedData,
+              key: encryptedTokens.key || 'default-key',
+              iv: encryptedTokens.iv,
+              tag: encryptedTokens.tag || 'default-tag',
+              algorithm: encryptedTokens.algorithm
+            },
+            pageAccessToken: {
+              encrypted: encryptedPageToken.encryptedData,
+              key: encryptedPageToken.key || 'default-key',
+              iv: encryptedPageToken.iv,
+              tag: encryptedPageToken.tag || 'default-tag',
+              algorithm: encryptedPageToken.algorithm
+            }
+          },
+          status: 'active'
+        },
+        { upsert: true, new: true }
+      );
+
+      return { mainUser, facebookAccount };
     } catch (error) {
       console.error("Store user auth error:", error);
       throw new Error("Failed to store user authentication");
     }
   }
 
+  generateApiKey() {
+    return 'rev_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+  }
+
   // Get stored user authentication
   async getUserAuth(userId) {
     try {
       await connectDB();
-      const user = await FacebookUser.findActiveUser(userId);
-
-      if (!user) {
-        throw new Error("User not found or not authenticated");
+      
+      // Get main user
+      const mainUser = await User.findOne({ userId, status: 'active' });
+      if (!mainUser) {
+        throw new Error("User not found or not active");
       }
 
-      return user;
+      // Get Facebook accounts for this user
+      const facebookAccounts = await FacebookAccount.find({ 
+        userId, 
+        status: 'active',
+        isDeleted: false 
+      });
+
+      if (!facebookAccounts.length) {
+        throw new Error("No Facebook accounts found for user");
+      }
+
+      return {
+        mainUser,
+        facebookAccounts
+      };
     } catch (error) {
       console.error("Get user auth error:", error);
       throw error;

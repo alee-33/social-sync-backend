@@ -1,8 +1,9 @@
 import axios from 'axios';
-import { InstagramUser } from '../models/InstagramUser.js';
+import { User, InstagramAccount } from '../../../shared/models/index.js';
 import { instagramConfig } from '../../../config/instagram.js';
 import {platforms} from '../../../config/platforms.js';
 import { connectDB } from '../../../config/database.js';
+import { encryptionService } from '../../../shared/services/encryptionService.js';
 class InstagramAuthService {
   constructor() {
     this.baseUrl = 'https://graph.instagram.com';
@@ -35,9 +36,9 @@ class InstagramAuthService {
   /**
    * Traditional Facebook Login for Business authorization URL
    */
-  generateAuthUrl(customState = null) {
-    // Use custom state if provided, otherwise use a random state for security
-    const state = customState || `state=${Date.now()}`;
+  generateAuthUrl(userId = null) {
+    // Use userId in state if provided, otherwise use a random state for security
+    const state = userId ? `userId=${userId}` : `state=${Date.now()}`;
     const params = new URLSearchParams({
       client_id: instagramConfig.appId,
       redirect_uri: instagramConfig.redirectUri,
@@ -159,12 +160,16 @@ class InstagramAuthService {
    */
   async getInstagramAccountInfo(userId) {
     try {
-      const user = await this.getUserAuth(userId);
+      const { instagramAccounts } = await this.getUserAuth(userId);
+      const instagramAccount = instagramAccounts[0]; // Use first account
       
-      const response = await axios.get(`${this.baseUrl}/${this.apiVersion}/${user.instagramBusinessId}`, {
+      // Decrypt the page access token
+      const pageAccessToken = encryptionService.decrypt(instagramAccount.tokenInfo.pageAccessToken);
+      
+      const response = await axios.get(`${this.baseUrl}/${this.apiVersion}/${instagramAccount.instagramBusinessId}`, {
         params: {
           fields: 'id,username,name,biography,website,followers_count,follows_count,media_count,profile_picture_url',
-          access_token: user.pageAccessToken
+          access_token: pageAccessToken
         }
       });
 
@@ -215,25 +220,85 @@ class InstagramAuthService {
   async storeUserAuth(authData) {
     try {
       await connectDB();
-      const user = await InstagramUser.findOneAndUpdate(
-        { userId: authData.userId },
+
+      // Create or update main user
+      let mainUser = await User.findOne({ userId: authData.userId });
+      if (!mainUser) {
+        mainUser = new User({
+          userId: authData.userId,
+          email: `${authData.userId}@instagram.com`, // Temporary email
+          profile: {
+            firstName: authData.name?.split(' ')[0] || 'Instagram',
+            lastName: authData.name?.split(' ').slice(1).join(' ') || 'User'
+          },
+          roles: ['solo_brand_owner'],
+          status: 'active',
+          authMethod: 'oauth_facebook',
+          preferences: {
+            language: 'en',
+            timezone: 'UTC',
+            notifications: {
+              email: true,
+              push: true
+            }
+          },
+          security: {
+            apiKey: this.generateApiKey()
+          }
+        });
+        await mainUser.save();
+      }
+
+      // Encrypt tokens
+      const encryptedTokens = encryptionService.encrypt(authData.longLivedToken);
+      const encryptedPageToken = encryptionService.encrypt(authData.pageAccessToken);
+
+      // Create or update Instagram account
+      const instagramAccount = await InstagramAccount.findOneAndUpdate(
+        { userId: authData.userId, instagramBusinessId: authData.instagramBusinessId },
         {
-          ...authData,
-          isActive: true,
-          updatedAt: new Date()
+          userId: authData.userId,
+          instagramBusinessId: authData.instagramBusinessId,
+          facebookPageId: authData.pageId,
+          username: authData.username || 'instagram_user',
+          authType: authData.authType || 'facebook_login',
+          tokens: {
+            longLivedToken: {
+              encrypted: encryptedTokens.encryptedData,
+              key: encryptedTokens.key || 'default-key',
+              iv: encryptedTokens.iv,
+              tag: encryptedTokens.tag || 'default-tag',
+              algorithm: encryptedTokens.algorithm
+            },
+            pageAccessToken: {
+              encrypted: encryptedPageToken.encryptedData,
+              key: encryptedPageToken.key || 'default-key',
+              iv: encryptedPageToken.iv,
+              tag: encryptedPageToken.tag || 'default-tag',
+              algorithm: encryptedPageToken.algorithm
+            },
+            instagramUserAccessToken: {
+              encrypted: encryptedTokens.encryptedData,
+              key: encryptedTokens.key || 'default-key',
+              iv: encryptedTokens.iv,
+              tag: encryptedTokens.tag || 'default-tag',
+              algorithm: encryptedTokens.algorithm
+            }
+          },
+          status: 'active'
         },
-        { 
-          upsert: true, 
-          new: true,
-          setDefaultsOnInsert: true
-        }
+        { upsert: true, new: true }
       );
 
-      return user;
+      return { mainUser, instagramAccount };
     } catch (error) {
       console.error('Store auth error:', error);
       throw new Error('Failed to store authentication data: ' + error.message);
     }
+  }
+
+  generateApiKey() {
+    return 'rev_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
   }
 
   /**
@@ -241,24 +306,29 @@ class InstagramAuthService {
    */
   async getUserAuth(userId) {
     try {
-
       await connectDB();
-      // Debug: Print database and collection name
-      const model = InstagramUser;
-      const dbName = model.db && model.db.name ? model.db.name : 'unknown';
-      const collectionName = model.collection && model.collection.name ? model.collection.name : 'unknown';
-      console.debug(`[getUserAuth] DB: ${dbName}, Collection: ${collectionName}, Searching for userId:`, userId);
-      // NOTE: userId should be the Facebook userId, not a demo value. Ensure the correct userId is passed from the frontend/API.
-      const user = await InstagramUser.findOne({ 
-        userId, 
-        isActive: true 
-      });
-
-      if (!user) {
-        throw new Error('User not found or not authenticated');
+      
+      // Get main user
+      const mainUser = await User.findOne({ userId, status: 'active' });
+      if (!mainUser) {
+        throw new Error('User not found or not active');
       }
 
-      return user;
+      // Get Instagram accounts for this user
+      const instagramAccounts = await InstagramAccount.find({ 
+        userId, 
+        status: 'active',
+        isDeleted: false 
+      });
+
+      if (!instagramAccounts.length) {
+        throw new Error('No Instagram accounts found for user');
+      }
+
+      return {
+        mainUser,
+        instagramAccounts
+      };
     } catch (error) {
       console.error('Get user auth error:', error);
       throw new Error('Failed to get user authentication: ' + error.message);

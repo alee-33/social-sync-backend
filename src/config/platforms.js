@@ -46,8 +46,8 @@ export const platforms = {
 
 // OAuth configuration
 export const oauth = {
-  clientId: process.env.SOCIAL_CLIENT_ID || process.env.FACEBOOK_CLIENT_ID || process.env.INSTAGRAM_CLIENT_ID,
-  clientSecret: process.env.SOCIAL_CLIENT_SECRET || process.env.FACEBOOK_CLIENT_SECRET || process.env.INSTAGRAM_CLIENT_SECRET,
+  clientId: process.env.SOCIAL_CLIENT_ID || process.env.FACEBOOK_CLIENT_ID || process.env.FACEBOOK_APP_ID || process.env.INSTAGRAM_CLIENT_ID || process.env.INSTAGRAM_APP_ID,
+  clientSecret: process.env.SOCIAL_CLIENT_SECRET || process.env.FACEBOOK_CLIENT_SECRET || process.env.FACEBOOK_APP_SECRET || process.env.INSTAGRAM_CLIENT_SECRET || process.env.INSTAGRAM_APP_SECRET,
   facebookRedirectUri: process.env.FACEBOOK_REDIRECT_URI || process.env.SOCIAL_REDIRECT_URI || 'http://localhost:5000/api/v1/facebook/auth/callback',
   instagramRedirectUri: process.env.INSTAGRAM_REDIRECT_URI || process.env.SOCIAL_REDIRECT_URI || 'http://localhost:5000/api/v1/instagram/auth/callback'
 };

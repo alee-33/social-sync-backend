@@ -1,11 +1,12 @@
-import axios from 'axios';
-import { instagramAuthService } from './enhancedAuthService.js';
+import { instagramApiClient } from '../../../shared/utils/apiClient.js';
+import { rateLimitService } from '../../../shared/services/rateLimitService.js';
+import { auditService } from '../../../shared/services/auditService.js';
+import { InstagramAccount } from '../../../shared/models/InstagramAccount.js';
+import { Comment } from '../../../shared/models/Comment.js';
 
 class InstagramCommentsService {
   constructor() {
-    this.baseUrl = 'https://graph.instagram.com';
-    this.facebookBaseUrl = 'https://graph.facebook.com';
-    this.apiVersion = 'v23.0';
+    this.apiClient = instagramApiClient;
   }
 
   /**

@@ -1,52 +1,86 @@
-import axios from 'axios';
-import { platforms } from '../../../config/platforms.js';
+import { facebookApiClient } from '../../../shared/utils/apiClient.js';
+import { rateLimitService } from '../../../shared/services/rateLimitService.js';
+import { auditService } from '../../../shared/services/auditService.js';
+import { FacebookAccount } from '../../../shared/models/FacebookAccount.js';
+import { Post } from '../../../shared/models/Post.js';
+import { encryptionService } from '../../../shared/services/encryptionService.js';
 import { connectDB } from '../../../config/database.js';
-import { FacebookUser } from '../models/FacebookUser.js';
+import axios from 'axios';
 
 export class FacebookPostsService {
   constructor() {
-    this.baseUrl = platforms.facebook.baseUrl;
-    this.apiVersion = platforms.facebook.apiVersion;
-    this.graphApiUrl = `${this.baseUrl}/${this.apiVersion}`;
+    this.apiClient = facebookApiClient;
+  }
+
+  /**
+   * Get user authentication and decrypt tokens
+   */
+  async getUserAuth(userId) {
+    try {
+      await connectDB();
+      
+      // Get Facebook account for this user
+      const facebookAccount = await FacebookAccount.findOne({ 
+        userId, 
+        status: 'active',
+        isDeleted: false 
+      });
+
+      if (!facebookAccount) {
+        throw new Error('No Facebook account found for this user');
+      }
+
+      // Decrypt the page access token (convert format for encryption service)
+      const tokenData = facebookAccount.tokens.pageAccessToken;
+      const pageAccessToken = encryptionService.decrypt({
+        encryptedData: tokenData.encrypted,
+        iv: tokenData.iv,
+        algorithm: tokenData.algorithm
+      });
+      
+      return {
+        pageId: facebookAccount.pageId,
+        pageAccessToken: pageAccessToken,
+        pageInfo: facebookAccount.pageInfo
+      };
+    } catch (error) {
+      console.error('Get user auth error:', error);
+      throw new Error('Failed to get user authentication: ' + error.message);
+    }
   }
 
   // Publish a post to Facebook Page
   async publishPost(pageId, pageAccessToken, message, imageUrl = null) {
     try {
-      let url = `${this.graphApiUrl}/${pageId}/feed`;
-      let params = { 
+      let url = `${pageId}/feed`;
+      let data = { 
         message, 
         access_token: pageAccessToken 
       };
 
       // If image is provided, use photos endpoint
       if (imageUrl) {
-        url = `${this.graphApiUrl}/${pageId}/photos`;
-        params = { 
+        url = `${pageId}/photos`;
+        data = { 
           url: imageUrl, 
           caption: message, 
           access_token: pageAccessToken 
         };
       }
 
-      const { data } = await axios.post(url, null, { params });
-      return data;
+      const response = await this.apiClient.post(url, data);
+      return response;
     } catch (error) {
-      console.error('Publish post error:', error.response?.data || error.message);
-      throw new Error('Failed to publish Facebook post');
+      console.error('Publish post error:', error);
+      throw new Error(`Failed to publish Facebook post: ${error.message}`);
     }
   }
 
   // Create and publish post for a user
   async createPost({ userId, message, imageUrl = null }) {
     try {
-      await connectDB();
-      
       // Get user authentication data
-      const user = await FacebookUser.findActiveUser(userId);
-      if (!user) {
-        throw new Error('User not authenticated with Facebook');
-      }
+      const user = await this.getUserAuth(userId);
 
       // Publish the post
       const result = await this.publishPost(
@@ -55,11 +89,6 @@ export class FacebookPostsService {
         message,
         imageUrl
       );
-
-      // Store post ID in user document
-      if (result && result.id) {
-        await user.addPostId(result.id);
-      }
 
       return {
         success: true,
@@ -105,15 +134,11 @@ export class FacebookPostsService {
   // Get all posts for a user
   async getUserPosts(userId, limit = 10) {
     try {
-      await connectDB();
-      
-      const user = await FacebookUser.findActiveUser(userId);
-      if (!user) {
-        throw new Error('User not authenticated with Facebook');
-      }
+      // Get user authentication data
+      const user = await this.getUserAuth(userId);
 
       // Get posts from Facebook API
-      const url = `${this.graphApiUrl}/${user.pageId}/posts`;
+      const url = `https://graph.facebook.com/v23.0/${user.pageId}/posts`;
       const params = {
         limit,
         fields: 'id,message,created_time,permalink_url,likes.summary(true),comments.summary(true)',

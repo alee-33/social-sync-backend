@@ -5,7 +5,11 @@ export class InstagramAuthController {
   // Generate OAuth URL and redirect
   async initAuth(req, res) {
     try {
-      const { userId } = req.query;
+      // Get userId from URL params first, then from query
+      const userId = req.params.userId || req.query.userId;
+      if (!userId) {
+        return errorResponse(res, 'userId is required', 400);
+      }
       const authUrl = instagramAuthService.generateAuthUrl(userId);
       res.redirect(authUrl);
     } catch (error) {
@@ -20,9 +24,13 @@ export class InstagramAuthController {
     
     try {
       // Extract userId from state
-      let userId = 'demo-user';
+      let userId = null;
       if (state && state.startsWith('userId=')) {
         userId = state.replace('userId=', '');
+      } else {
+        // If no userId in state, we need to get it from the Facebook user info
+        // This happens when the user comes from Facebook authentication
+        throw new Error('No userId found in state. Please ensure you are authenticated with Facebook first.');
       }
 
       // Exchange code for tokens

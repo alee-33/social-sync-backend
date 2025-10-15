@@ -1,14 +1,48 @@
+import { instagramApiClient, instagramUploadClient } from '../../../shared/utils/apiClient.js';
+import { rateLimitService } from '../../../shared/services/rateLimitService.js';
+import { auditService } from '../../../shared/services/auditService.js';
+import { InstagramAccount } from '../../../shared/models/InstagramAccount.js';
+import { Post } from '../../../shared/models/Post.js';
+import { encryptionService } from '../../../shared/services/encryptionService.js';
+import { connectDB } from '../../../config/database.js';
 import axios from 'axios';
 import FormData from 'form-data';
 import fs from 'fs';
-import { instagramAuthService } from './enhancedAuthService.js';
+import crypto from 'crypto';
 
 class InstagramPostsService {
   constructor() {
-    this.baseUrl = 'https://graph.instagram.com';
-    this.facebookBaseUrl = 'https://graph.facebook.com';
-    this.uploadUrl = 'https://rupload.facebook.com';
-    this.apiVersion = 'v23.0';
+    this.apiClient = instagramApiClient;
+    this.uploadClient = instagramUploadClient;
+  }
+
+  /**
+   * Decrypt token with correct algorithm (handles both aes-256-cbc and aes-256-gcm)
+   */
+  decryptToken(encryptedToken) {
+    try {
+      // Try new encryption service first (aes-256-cbc)
+      return encryptionService.decrypt(encryptedToken);
+    } catch (error) {
+      try {
+        // Fallback to old encryption method (aes-256-gcm)
+        if (encryptedToken.algorithm === 'aes-256-gcm') {
+          const masterKey = process.env.ENCRYPTION_MASTER_KEY || 'default-key-for-development-only';
+          const key = Buffer.from(masterKey, 'hex');
+          
+          // For aes-256-gcm, the structure might be different
+          // Let's try to decrypt assuming it's a simple encrypted string
+          const decipher = crypto.createDecipher('aes-256-gcm', key);
+          let decrypted = decipher.update(encryptedToken.encryptedData || encryptedToken, 'hex', 'utf8');
+          decrypted += decipher.final('utf8');
+          return decrypted;
+        }
+        throw error;
+      } catch (fallbackError) {
+        console.error('Token decryption failed:', fallbackError);
+        throw new Error('Failed to decrypt token');
+      }
+    }
   }
 
 
@@ -17,12 +51,34 @@ class InstagramPostsService {
    */
   async getUserMedia(userId) {
     try {
-      const user = await instagramAuthService.getUserAuth(userId);
-      const accessToken = user.pageAccessToken || user.instagramUserAccessToken;
-      const igUserId = user.instagramBusinessId;
-      if (!igUserId) {
-        throw new Error('No Instagram Business Account ID found for this user');
+      await connectDB();
+      
+      // Get Instagram account for this user
+      const instagramAccount = await InstagramAccount.findOne({ 
+        userId, 
+        status: 'active',
+        isDeleted: false 
+      });
+
+      if (!instagramAccount) {
+        throw new Error('No Instagram account found for this user');
       }
+
+      // Decrypt the page access token (check both tokenInfo and tokens locations)
+      const pageAccessToken = instagramAccount.tokenInfo?.pageAccessToken || instagramAccount.tokens?.pageAccessToken;
+      if (!pageAccessToken) {
+        throw new Error('No page access token found for this Instagram account');
+      }
+      
+      // Convert token format for encryption service (same as Facebook fix)
+      const tokenData = pageAccessToken;
+      const accessToken = encryptionService.decrypt({
+        encryptedData: tokenData.encrypted,
+        iv: tokenData.iv,
+        algorithm: tokenData.algorithm
+      });
+      const igUserId = instagramAccount.instagramBusinessId;
+
       const url = `https://graph.facebook.com/v23.0/${igUserId}/media`;
       const response = await axios.get(url, {
         params: {
@@ -41,9 +97,33 @@ class InstagramPostsService {
    */
   async createMediaContainer(userId, mediaData) {
     try {
-      const user = await instagramAuthService.getUserAuth(userId);
-      const accessToken = user.pageAccessToken || user.instagramUserAccessToken;
-      const accountId = user.instagramBusinessId || user.instagramUserId;
+      await connectDB();
+      
+      // Get Instagram account for this user
+      const instagramAccount = await InstagramAccount.findOne({ 
+        userId, 
+        status: 'active',
+        isDeleted: false 
+      });
+
+      if (!instagramAccount) {
+        throw new Error('No Instagram account found for this user');
+      }
+
+      // Decrypt the page access token (check both tokenInfo and tokens locations)
+      const pageAccessToken = instagramAccount.tokenInfo?.pageAccessToken || instagramAccount.tokens?.pageAccessToken;
+      if (!pageAccessToken) {
+        throw new Error('No page access token found for this Instagram account');
+      }
+      
+      // Convert token format for encryption service (same as Facebook fix)
+      const tokenData = pageAccessToken;
+      const accessToken = encryptionService.decrypt({
+        encryptedData: tokenData.encrypted,
+        iv: tokenData.iv,
+        algorithm: tokenData.algorithm
+      });
+      const accountId = instagramAccount.instagramBusinessId;
 
       const {
         image_url,
